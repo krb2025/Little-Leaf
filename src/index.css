@@ -1,0 +1,21 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+body { font-family: "Plus Jakarta Sans", system-ui, sans-serif; background: #FFFDF5; color: #252525; overflow-x: hidden; }
+@layer components {
+  .card { @apply bg-white border-2 border-ink rounded-2xl; }
+  .card-hover { @apply transition duration-150 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#202020]; }
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 py-2 text-sm font-bold transition active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink; }
+  .btn-primary { @apply btn bg-leaf hover:bg-leaf-deep; }
+  .btn-ghost { @apply btn bg-white hover:bg-mint; }
+  .input { @apply w-full min-h-[44px] rounded-xl border-2 border-ink bg-white px-3 text-sm outline-none focus:bg-mint; }
+  .chip { @apply inline-flex items-center rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-bold; }
+}
+@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+@keyframes blink { 0%,92%,100% { transform: scaleY(1) } 95% { transform: scaleY(.08) } }
+@keyframes wave { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-22deg) } 75% { transform: rotate(14deg) } }
+@keyframes hop { 0% { transform: translateY(0) } 35% { transform: translateY(-22px) rotate(-6deg) } 70% { transform: translateY(0) rotate(4deg) } 100% { transform: none } }
+.mascot { animation: float 3.6s ease-in-out infinite; cursor: pointer; }
+.mascot.hop { animation: hop .6s ease-out; }
+.mascot .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+.mascot .arm { transform-origin: 168px 140px; animation: wave 2.4s ease-in-out infinite; }
+.mascot:hover .arm { animation-duration: .7s; }
+@media (prefers-reduced-motion: reduce) { .mascot, .mascot .eye, .mascot .arm { animation: none !important; } }
