@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
-import { Clock, Download, Eye, Heart, Home, Package, Settings, ShoppingBag, Star, Store, User } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Clock, Download, Eye, Heart, Home, IndianRupee, Package, Settings, ShoppingBag, Star, Store, User } from "lucide-react";
 import Shell, { NavItem } from "../components/Shell";
 import LeafMascot from "../components/LeafMascot";
 import ProductImage from "../components/ProductImage";
@@ -25,11 +25,14 @@ export default function CustomerDashboard() {
   const [page, setPage] = useState("overview"); const [q, setQ] = useState("");
   const all = useAsync(listProducts, []); const found = useAsync(() => (q ? searchProducts(q) : Promise.resolve<Product[]>([])), [q]);
   const orders = useAsync(() => listOrders(false), []); const access = useAsync(myAccess, []); const notes = useAsync(() => myNotes(false), []); const brand = useAsync(getBrand, []);
+  const list = q ? found : all;
   useEffect(() => { if (all.data) register(all.data); }, [all.data, register]);
   const go = (id: string) => { setPage(id); window.scrollTo({ top: 0 }); };
   const grid = (ps: Product[]) => <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{ps.map((p) => <ProductCard key={p.id} p={p} />)}</div>;
+  const catList = useMemo(() => [...new Set((all.data ?? []).map((p) => p.category))], [all.data]);
+  const catFiltered = useMemo(() => (cat === "All" ? list.data : (list.data ?? []).filter((p) => p.category === cat)), [list.data, cat]);
+  const [cat, setCat] = useState("All");
   const saved = wish.map((id) => known[id]).filter(Boolean); const seen = viewed.map((id) => known[id]).filter(Boolean);
-  const list = q ? found : all;
 
   const download = async (productId: string) => {
     const { data, error } = await supabase.functions.invoke("get-download-url", { body: { productId } });
@@ -61,7 +64,14 @@ export default function CustomerDashboard() {
         {brand.data && <section className="card bg-mint p-4"><h2 className="text-lg font-extrabold">About {brand.data.brand_name}</h2><p className="mt-1 text-sm">{brand.data.brand_description}</p>
           <p className="mt-2 text-xs font-bold">{[brand.data.brand_email, brand.data.phone_number].filter(Boolean).join(" · ")}</p></section>}</>}
       {page === "explore" && <Section title={q ? `Results for “${q}”` : "Explore products"} action={q ? <button className="btn-ghost !min-h-[40px]" onClick={() => setQ("")}>Clear search</button> : undefined}>
-        {list.error ? <Empty text="Search failed" sub={list.error} /> : list.loading ? <p className="card p-6 text-center font-bold">{q ? "Searching…" : "Loading…"}</p> : !list.data?.length ? <Empty text={q ? "No products found" : "No products yet"} sub={q ? `Nothing matched “${q}”. Try another word or clear the search.` : "Please check back soon."} /> : grid(list.data)}</Section>}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+          {["All", ...catList].map((c) => <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c}
+            className={`chip cursor-pointer ${cat === c ? "bg-leaf" : "bg-white hover:bg-mint"}`}>{c}</button>)}
+        </div>
+        {list.error ? <Empty text="Search failed" sub={list.error} /> : list.loading ? <p className="card p-6 text-center font-bold">{q ? "Searching…" : "Loading…"}</p>
+          : !list.data?.length ? <Empty text={q ? "No products found" : "No products yet"} sub={q ? `Nothing matched “${q}”. Try another word or clear the search.` : "Please check back soon."} />
+          : !catFiltered?.length ? <Empty text={`Nothing in “${cat}”`} sub="Try another category or view All." />
+          : grid(catFiltered)}</Section>}
       {page === "orders" && <Section title="My orders">{orders.data?.length ? <OrderTable orders={orders.data} customerView /> : <Empty text="No orders yet" />}</Section>}
       {page === "wishlist" && <Section title="My wishlist">{saved.length ? grid(saved) : <Empty text="Your wishlist is waiting to bloom!" />}</Section>}
       {page === "downloads" && <Section title="My downloads"><Downloads /></Section>}

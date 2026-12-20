@@ -31,3 +31,22 @@ export async function payForCart(couponCode: string | null): Promise<"paid" | "c
     rzp.open();
   });
 }
+
+/** Buy Now: pays for a single product immediately, leaving the rest of the cart untouched. */
+export async function payForProduct(productId: string): Promise<"paid" | "cancelled"> {
+  const { data: cart, error: cErr } = await supabase.from("cart_items").select("product_id");
+  if (cErr) throw new Error("Couldn't read your cart.");
+  const already = (cart ?? []).some((c) => c.product_id === productId);
+  if (!already) {
+    const { error: addErr } = await supabase.from("cart_items").insert({ product_id: productId });
+    if (addErr) throw new Error(addErr.code === "23505" ? "You already own this product." : "Couldn't start checkout. Please try again.");
+  }
+  try {
+    const r = await payForCart(null);
+    if (r !== "paid" && !already) await supabase.from("cart_items").delete().eq("user_id", (await supabase.auth.getUser()).data.user?.id).eq("product_id", productId).then(() => undefined, () => undefined);
+    return r;
+  } catch (e) {
+    if (!already) await supabase.from("cart_items").delete().eq("user_id", (await supabase.auth.getUser()).data.user?.id).eq("product_id", productId).then(() => undefined, () => undefined);
+    throw e;
+  }
+}

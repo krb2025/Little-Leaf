@@ -1,5 +1,6 @@
-import { Eye, EyeOff, Heart, Pencil, ShoppingBag, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Heart, IndianRupee, Loader2, Pencil, ShoppingBag, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useState } from "react";
 import type { Product } from "../lib/types";
 import { formatINR } from "../lib/currency";
 import ProductImage from "./ProductImage";
@@ -7,8 +8,16 @@ import { useApp } from "./AppContext";
 
 interface Props { p: Product; mode?: "customer" | "owner"; onToggleStatus?: (p: Product) => void; onEdit?: (p: Product) => void; onDelete?: (p: Product) => void; }
 export default function ProductCard({ p, mode = "customer", onToggleStatus, onEdit, onDelete }: Props) {
-  const { wish, cart, toggleWish, addCart, quick } = useApp();
+  const { wish, cart, toggleWish, addCart, quick, toast } = useApp();
   const liked = wish.includes(p.id), inCart = cart.includes(p.id);
+  const [buying, setBuying] = useState(false);
+  const buyNow = async () => {
+    if (buying) return; setBuying(true);
+    try { const { payForProduct } = await import("../lib/checkout");
+      const r = await payForProduct(p.id);
+      toast(r === "paid" ? "Payment successful! Your file is in My Downloads." : "Payment cancelled — nothing was charged.");
+    } catch (e) { toast((e as Error).message); } finally { setBuying(false); }
+  };
   const off = p.original_price && p.original_price > p.price ? Math.round((1 - p.price / p.original_price) * 100) : 0;
   return (
     <motion.article layout className="card card-hover flex flex-col overflow-hidden">
@@ -32,7 +41,9 @@ export default function ProductCard({ p, mode = "customer", onToggleStatus, onEd
             <button className="btn-ghost !px-2.5" onClick={() => onEdit?.(p)} aria-label={`Edit ${p.name}`}><Pencil size={15} /></button>
             <button className="btn-ghost !px-2.5" onClick={() => onToggleStatus?.(p)} aria-label={p.status === "published" ? "Unpublish" : "Publish"}>{p.status === "published" ? <EyeOff size={15} /> : <Eye size={15} />}</button>
             <button className="btn-ghost !px-2.5" onClick={() => onDelete?.(p)} aria-label={`Delete ${p.name}`}><Trash2 size={15} /></button></>
-            : <button className="btn-primary flex-1 !px-2" disabled={inCart} onClick={() => addCart(p)}><ShoppingBag size={15} />{inCart ? "In cart" : "Add"}</button>}
+            : <>
+              <button className="btn-ghost !px-2.5" aria-label={`Buy ${p.name} now`} disabled={buying} onClick={buyNow}>{buying ? <Loader2 size={15} className="animate-spin" /> : <IndianRupee size={15} />}</button>
+              <button className="btn-primary flex-1 !px-2" disabled={inCart} onClick={() => addCart(p)}><ShoppingBag size={15} />{inCart ? "In cart" : "Add"}</button></>}
         </div>
       </div>
     </motion.article>);

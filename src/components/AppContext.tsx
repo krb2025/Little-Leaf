@@ -1,18 +1,17 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Heart, Loader2, ShoppingBag, X } from "lucide-react";
+import { CheckCircle2, Heart, IndianRupee, Loader2, ShoppingBag, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { formatINR } from "../lib/currency";
 import type { Product } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 import ProductImage from "./ProductImage";
-import { payForCart } from "../lib/checkout";
+import { payForCart, payForProduct } from "../lib/checkout";
 
 interface Ctx { toast: (m: string) => void; wish: string[]; cart: string[]; viewed: string[]; known: Record<string, Product>; register: (p: Product[]) => void;
   toggleWish: (p: Product) => void; addCart: (p: Product) => void; removeCart: (id: string) => void; quick: (p: Product) => void; openCart: () => void; reloadLists: () => void; }
 const C = createContext<Ctx>(null!);
 export const useApp = () => useContext(C);
-
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => { if (!open) return; const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [open, onClose]);
   return (
@@ -33,7 +32,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
   const [wish, setWish] = useState<string[]>([]); const [cart, setCart] = useState<string[]>([]); const [viewed, setViewed] = useState<string[]>([]);
   const [known, setKnown] = useState<Record<string, Product>>({});
-  const [qv, setQv] = useState<Product | null>(null); const [cartOpen, setCartOpen] = useState(false);
+  const [qv, setQv] = useState<Product | null>(null); const [qvImg, setQvImg] = useState(0); const [cartOpen, setCartOpen] = useState(false);
   const [summary, setSummary] = useState<{ subtotal: number; discount: number; total: number; error: string | null; offer_code: string | null } | null>(null);
   const [code, setCode] = useState(""); const [busy, setBusy] = useState(false);
   const toast = useCallback((m: string) => { const id = Date.now() + Math.random(); setToasts((t) => [...t, { id, m }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200); }, []);
@@ -65,7 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!user) return; const { error } = await supabase.from("cart_items").delete().eq("user_id", user.id).eq("product_id", id);
     if (error) return toast("Couldn't remove the item."); setCart(cart.filter((i) => i !== id));
   };
-  const quick = (p: Product) => { setQv(p); register([p]); setViewed((v) => [p.id, ...v.filter((i) => i !== p.id)].slice(0, 12)); };
+  const quick = (p: Product) => { setQv(p); setQvImg(0); register([p]); setViewed((v) => [p.id, ...v.filter((i) => i !== p.id)].slice(0, 12)); };
 
   const loadSummary = useCallback(async (c: string) => {
     const { data, error } = await supabase.rpc("cart_summary", { p_code: c || null });
@@ -74,9 +73,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (cartOpen) loadSummary(code); /* eslint-disable-next-line */ }, [cartOpen, cart.length]);
 
   const items = cart.map((id) => known[id]).filter(Boolean);
+  const gallery = useMemo(() => (qv ? [qv.image_url, ...(qv.preview_images ?? []).map((p) => p.url)].filter((x): x is string => !!x) : []), [qv]);
+  const off = qv?.original_price && qv.original_price > qv.price ? Math.round((1 - qv.price / qv.original_price) * 100) : 0;
   const checkout = async () => {
     setBusy(true);
     try { const r = await payForCart(code || null); if (r === "paid") { toast("Payment successful! Your files are in My Downloads."); setCartOpen(false); reloadLists(); } else if (r === "cancelled") toast("Payment cancelled — your cart is saved."); }
+    catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+  };
+  const buyNow = async (p: Product) => {
+    if (busy) return; setBusy(true);
+    try { const r = await payForProduct(p.id); if (r === "paid") { toast("Payment successful! Your file is in My Downloads."); setQv(null); reloadLists(); } else toast("Payment cancelled — nothing was charged."); }
     catch (e) { toast((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -84,11 +90,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {children}
       <Modal open={!!qv} onClose={() => setQv(null)} title={qv?.name ?? ""}>
         {qv && <div className="space-y-4">
-          <div className="card aspect-[4/3] overflow-hidden bg-cream"><ProductImage src={qv.image_url} alt={qv.name} /></div>
-          <div className="flex items-center justify-between"><span className="chip bg-leaf-light">{qv.category}</span><span className="text-xl font-extrabold">{formatINR(qv.price)}</span></div>
-          <p className="whitespace-pre-line text-sm text-text/80">{qv.description || "No description yet."}</p>{qv.file_format && <p className="text-xs font-semibold text-text/60">{qv.file_format}</p>}
-          {role === "customer" && <div className="flex gap-2"><button className="btn-primary flex-1" disabled={cart.includes(qv.id)} onClick={() => addCart(qv)}><ShoppingBag size={16} />{cart.includes(qv.id) ? "In cart" : "Add to cart"}</button>
-            <button className="btn-ghost" onClick={() => toggleWish(qv)} aria-label="Toggle wishlist"><Heart size={16} fill={wish.includes(qv.id) ? "#F0707E" : "none"} /></button></div>}
+          <div className="card aspect-[4/3] overflow-hidden bg-cream"><ProductImage src={gallery[qvImg] ?? qv.image_url} alt={qv.name} /></div>
+          {gallery.length > 1 && <div className="flex flex-wrap gap-2">
+            {gallery.map((g, i) => <button key={i} onClick={() => setQvImg(i)} aria-label={`Show image ${i + 1} of ${qv.name}`} aria-pressed={qvImg === i}
+              className={`h-14 w-16 overflow-hidden rounded-lg border-2 transition ${qvImg === i ? "border-ink bg-leaf" : "border-ink/40 hover:border-ink"}`}><ProductImage src={g} alt="" /></button>)}
+          </div>}
+          <div className="flex flex-wrap items-center gap-2"><span className="chip bg-leaf-light">{qv.category}</span>
+            <span className="text-xl font-extrabold">{formatINR(qv.price)}</span>
+            {off > 0 && <><s className="text-sm font-semibold text-text/50">{formatINR(qv.original_price)}</s><span className="chip bg-leaf">{off}% off</span></>}
+            {qv.file_format && <span className="chip bg-white">{qv.file_format}</span>}
+            {role !== "customer" && <span className="chip bg-[#FFE9A8]">{qv.status === "published" ? "Live preview" : "Not published yet"}</span>}</div>
+          <p className="whitespace-pre-line text-sm text-text/80">{qv.description || "No description yet."}</p>
+          {role === "customer" && <>
+            <button className="btn-primary w-full" disabled={busy} onClick={() => buyNow(qv)}>{busy ? <Loader2 size={16} className="animate-spin" /> : <IndianRupee size={16} />}{busy ? "Opening payment…" : `Buy Now · ${formatINR(qv.price)}`}</button>
+            <div className="flex gap-2"><button className="btn-primary flex-1" disabled={cart.includes(qv.id)} onClick={() => addCart(qv)}><ShoppingBag size={16} />{cart.includes(qv.id) ? "In cart" : "Add to cart"}</button>
+              <button className="btn-ghost" onClick={() => toggleWish(qv)} aria-label={wish.includes(qv.id) ? "Remove from wishlist" : "Add to wishlist"}><Heart size={16} fill={wish.includes(qv.id) ? "#F0707E" : "none"} /></button></div>
+          </>}
         </div>}
       </Modal>
       <Modal open={cartOpen} onClose={() => setCartOpen(false)} title={`Your cart (${cart.length})`}>

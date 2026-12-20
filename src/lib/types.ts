@@ -1,7 +1,8 @@
 export type ProductStatus = "draft" | "published" | "archived";
+export interface PreviewImage { url: string; path: string }
 export interface Product {
   id: string; name: string; description: string; category: string; price: number; original_price: number | null;
-  image_url: string | null; image_path: string | null; digital_file_path: string | null; file_format: string | null;
+  image_url: string | null; image_path: string | null; preview_images: PreviewImage[] | null; digital_file_path: string | null; file_format: string | null;
   status: ProductStatus; created_at: string; updated_at: string;
 }
 export interface BrandSettings {

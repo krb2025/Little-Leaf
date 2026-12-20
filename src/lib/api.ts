@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { BrandSettings, OrderRow, OrderStatus, Product, ProductStatus, StoreSettings } from "./types";
+import type { BrandSettings, OrderRow, OrderStatus, PreviewImage, Product, ProductStatus, StoreSettings } from "./types";
 
 type Res<T> = { data: T | null; error: { message: string } | null };
 const must = <T,>(r: Res<T>): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
@@ -17,21 +17,45 @@ const publicUrl = (bucket: string, path: string) => supabase.storage.from(bucket
 const removeQuiet = (bucket: string, path?: string | null) => (path ? supabase.storage.from(bucket).remove([path]).then(() => undefined, () => undefined) : Promise.resolve());
 
 export interface ProductInput { name: string; description: string; category: string; price: number; original_price: number | null; file_format: string; status: ProductStatus; }
-export async function saveProduct(input: ProductInput, o: { existing?: Product; image?: Blob | null; removeImage?: boolean; file?: File | null }) {
+export interface ProductExtras { existing?: Product; image?: Blob | null; removeImage?: boolean; file?: File | null; previews?: { keep: PreviewImage[]; add: File[]; removePaths: string[] }; onProgress?: (pct: number) => void; }
+const totalBytes = (blobs: (Blob | File)[]) => blobs.reduce((n, b) => n + Math.max(b.size, 1), 0);
+/** Uploads several blobs sequentially while reporting combined progress. */
+async function uploadMany(bucket: string, mkPath: (i: number, b: Blob | File) => string, blobs: (Blob | File)[], onProgress?: (pct: number) => void) {
+  const done: { url?: string; path: string }[] = []; let sent = 0;
+  for (let i = 0; i < blobs.length; i++) {
+    const b = blobs[i], path = mkPath(i, b);
+    const { error } = await supabase.storage.from(bucket).upload(path, b, { contentType: b.type || undefined, cacheControl: "31536000", upsert: false });
+    if (error) throw new Error(`Upload failed: ${error.message}`);
+    done.push(bucket === "product-images" ? { url: publicUrl(bucket, path), path } : { path });
+    sent += Math.max(b.size, 1); onProgress?.(Math.round((sent / totalBytes(blobs)) * 100));
+  }
+  return done;
+}
+export async function saveProduct(input: ProductInput, o: ProductExtras = {}) {
   const id = o.existing?.id ?? crypto.randomUUID();
   const patch: Record<string, unknown> = { ...input };
-  let newImg: string | undefined, newFile: string | undefined;
+  let newImg: string | undefined; const newPreviews: string[] = []; let newFile: string | undefined;
+  const step = (pct: number) => o.onProgress?.(Math.min(99, Math.round(pct)));
   try {
     if (o.image) { newImg = `${id}/${Date.now()}.${ext(o.image.type)}`; await upload("product-images", newImg, o.image); patch.image_path = newImg; patch.image_url = publicUrl("product-images", newImg); }
     else if (o.removeImage) { patch.image_path = null; patch.image_url = null; }
+    if (o.previews && (o.previews.add.length || o.previews.removePaths.length)) {
+      const added = await uploadMany("product-images", (i, b) => `${id}/prev-${Date.now()}-${i}.${ext(b.type)}`, o.previews.add, (p) => step(p * 0.6));
+      newPreviews.push(...added.map((a) => a.path));
+      const removedSet = new Set(o.previews.removePaths);
+      patch.preview_images = [...o.previews.keep, ...added].filter((p) => !removedSet.has(p.path));
+    }
     if (o.file) { newFile = `${id}/${Date.now()}-${o.file.name.replace(/[^\w.\-]+/g, "_")}`; await upload("product-files", newFile, o.file); patch.digital_file_path = newFile; }
+    step(90);
     const q = o.existing ? supabase.from("products").update(patch).eq("id", id) : supabase.from("products").insert({ id, ...patch });
     const saved = must<Product>(await q.select().single());
     if (o.image || o.removeImage) await removeQuiet("product-images", o.existing?.image_path);
     if (o.file) await removeQuiet("product-files", o.existing?.digital_file_path);
+    if (o.previews) for (const p of o.previews.removePaths) await removeQuiet("product-images", p);
+    o.onProgress?.(100);
     return saved;
   } catch (e) {                                   // never leave orphans; existing product row is untouched on failure
-    await removeQuiet("product-images", newImg); await removeQuiet("product-files", newFile); throw e;
+    await removeQuiet("product-images", newImg); for (const p of newPreviews) await removeQuiet("product-images", p); await removeQuiet("product-files", newFile); throw e;
   }
 }
 export const setProductStatus = async (id: string, status: ProductStatus) => must<Product>(await supabase.from("products").update({ status }).eq("id", id).select().single());
