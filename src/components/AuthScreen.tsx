@@ -1,11 +1,11 @@
 import { FormEvent, useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { BrandLogo } from "./Bits";
 import LeafMascot from "./LeafMascot";
 import { useAuth } from "../context/AuthContext";
 
-export default function AuthScreen() {
+export default function AuthScreen({ onBack }: { onBack?: () => void }) {
   const { signIn, signUp, reset, configured } = useAuth();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
@@ -23,6 +23,10 @@ export default function AuthScreen() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-mint p-4">
       <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="card w-full max-w-md space-y-4 bg-cream p-6 shadow-[5px_5px_0_#202020]">
+        <div className="flex items-center justify-between">
+          {onBack ? <button className="btn-ghost !min-h-[40px] !px-2" onClick={onBack} aria-label="Back to welcome"><ArrowLeft size={18} /><span className="text-sm font-bold">Back</span></button> : <span />}
+          <span className="chip bg-leaf-light">Customer</span>
+        </div>
         <div className="flex justify-center"><BrandLogo /></div>
         <div className="flex justify-center"><LeafMascot size={110} /></div>
         <h1 className="text-center text-xl font-extrabold">{mode === "login" ? "Welcome back!" : mode === "signup" ? "Join Little Leaf" : "Reset your password"}</h1>
@@ -32,7 +36,7 @@ export default function AuthScreen() {
           <input name="email" type="email" className="input" placeholder="Email" autoComplete="email" required />
           {mode !== "forgot" && <input name="password" type="password" className="input" placeholder="Password" autoComplete={mode === "login" ? "current-password" : "new-password"} required />}
           {err && <p role="alert" className="text-sm font-bold text-[#B3261E]">{err}</p>}{ok && <p role="status" className="text-sm font-bold">{ok}</p>}
-          <button disabled={busy || !configured} className="btn-primary w-full disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />}{mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}</button>
+          <button disabled={busy || !configured} className="btn-primary w-full disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />}{mode === "login" ? "Log in as User" : mode === "signup" ? "Create account" : "Send reset link"}</button>
         </form>
         <div className="flex justify-between text-sm font-bold">
           {mode === "login" ? <><button className="underline" onClick={() => { setMode("signup"); setErr(""); setOk(""); }}>Create an account</button><button className="underline" onClick={() => { setMode("forgot"); setErr(""); setOk(""); }}>Forgot password?</button></>

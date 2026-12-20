@@ -68,7 +68,7 @@ export async function listOrders(all: boolean): Promise<OrderRow[]> {
 export const ownerStats = async () => must<{ revenue: number; paid_orders: number; products: number; published_products: number; customers: number; best_sellers: { name: string; sales: number; revenue: number }[] }>(await supabase.rpc("owner_stats"));
 export const revenueSeries = async (range: string) => must<{ label: string; revenue: number }[]>(await supabase.rpc("revenue_series", { p_range: range }));
 export const listCustomers = async () => must<{ id: string; full_name: string; email: string; created_at: string }[]>(await supabase.from("profiles").select("id,full_name,email,created_at").order("created_at", { ascending: false }).limit(200));
-export const myAccess = async () => must<{ product_id: string; download_count: number; products: Product }[]>(await supabase.from("digital_product_access").select("product_id,download_count,products(*)").is("revoked_at", null).order("granted_at", { ascending: false }));
+export const myAccess = async () => must<{ product_id: string; download_count: number; products: Product }[]>((await supabase.from("digital_product_access").select("product_id,download_count,products(*)").is("revoked_at", null).order("granted_at", { ascending: false })) as unknown as Res<{ product_id: string; download_count: number; products: Product }[]>);
 export const myMessages = async () => must<{ id: string; title: string; body: string; created_at: string; is_read: boolean }[]>(await supabase.from("customer_messages").select("*").order("created_at", { ascending: false }).limit(30));
 export const markMessagesRead = async () => { await supabase.from("customer_messages").update({ is_read: true }).eq("is_read", false); };
 

@@ -11,7 +11,7 @@ export interface BrandSettings {
 }
 export type Role = "guest" | "customer" | "owner";
 export interface StoreSettings {
-  id: 1; store_name: string; store_description: string; currency: "INR"; store_open: boolean; closed_message: string;
+  id: 1; store_name: string; store_description: string; currency: "INR"; store_open: boolean; closed_message: string; updated_at: string;
   support_info: string; refund_policy: string; terms: string; download_limit: number; signed_url_seconds: number; auto_dm_enabled: boolean;
 }
 export type OrderStatus = "Paid" | "Pending" | "Refunded" | "Failed";
