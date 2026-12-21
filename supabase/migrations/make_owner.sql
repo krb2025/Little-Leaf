@@ -3,7 +3,7 @@
 -- no public "admin signup" — this file is the only way to become Owner.
 -- The final SELECT at the bottom lets you confirm it worked.
 insert into user_roles (user_id, role)
-select id, 'owner' from auth.users where lower(email) = 'krbofficial2007@gmail.com'
+select id, 'owner' from auth.users where lower(email) = 'khushibhardwaj742839@gmail.com'
 on conflict (user_id, role) do nothing;
 
 -- Confirm: should return exactly one row with role = owner for your email.

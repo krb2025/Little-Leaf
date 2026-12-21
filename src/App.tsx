@@ -4,6 +4,7 @@ import { AppProvider } from "./components/AppContext";
 import AuthScreen from "./components/AuthScreen";
 import WelcomeScreen from "./components/WelcomeScreen";
 import OwnerAuth from "./components/OwnerAuth";
+import ResetPassword from "./components/ResetPassword";
 import LeafMascot from "./components/LeafMascot";
 import OwnerDashboard from "./owner/OwnerDashboard";
 import CustomerDashboard from "./customer/CustomerDashboard";
@@ -18,7 +19,7 @@ const storedOwnerHint = (): boolean => {
 };
 
 function Gate() {
-  const { user, role, loading, signOut } = useAuth();
+  const { user, role, loading, signOut, recovery, clearRecovery } = useAuth();
   const [entry, setEntry] = useState<Entry>(storedEntry);
   // Remembers where a signed-in visitor was headed; used to route an already
   // signed-in owner straight back to their panel instead of the customer side.
@@ -32,6 +33,9 @@ function Gate() {
   useEffect(() => { if (!user) { setEntry(storedEntry()); setOwnerHint(storedOwnerHint()); } }, [user]);
 
   if (loading) return <main className="flex min-h-screen flex-col items-center justify-center gap-2 bg-mint"><LeafMascot size={110} /><p className="font-extrabold">Loading Little Leaf…</p></main>;
+
+  // Arrived from a password-reset email link: show the set-new-password screen first.
+  if (user && recovery) return <ResetPassword />;
 
   if (!user) {
     if (entry === "welcome") return <WelcomeScreen onUser={() => choose("user")} onOwner={() => choose("owner")} />;
