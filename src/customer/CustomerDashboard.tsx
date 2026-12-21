@@ -30,8 +30,8 @@ export default function CustomerDashboard() {
   const go = (id: string) => { setPage(id); window.scrollTo({ top: 0 }); };
   const grid = (ps: Product[]) => <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{ps.map((p) => <ProductCard key={p.id} p={p} />)}</div>;
   const catList = useMemo(() => [...new Set((all.data ?? []).map((p) => p.category))], [all.data]);
-  const catFiltered = useMemo(() => (cat === "All" ? list.data : (list.data ?? []).filter((p) => p.category === cat)), [list.data, cat]);
   const [cat, setCat] = useState("All");
+  const catFiltered = useMemo(() => (cat === "All" ? list.data : (list.data ?? []).filter((p) => p.category === cat)), [list.data, cat]);
   const saved = wish.map((id) => known[id]).filter(Boolean); const seen = viewed.map((id) => known[id]).filter(Boolean);
 
   const download = async (productId: string) => {
