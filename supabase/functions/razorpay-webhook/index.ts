@@ -28,3 +28,5 @@ Deno.serve(async (req) => {
   } catch (e) { console.error(e); return new Response("retry", { status: 500 }); }
   return new Response("ok");                          // fulfil_order is idempotent, so retries are safe
 });
+
+// deployed via Bolt

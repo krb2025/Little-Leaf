@@ -30,3 +30,5 @@ Deno.serve(async (req) => {
     return json(req, { status: "paid", orderId: order.id });
   } catch (e) { console.error(e); return json(req, { error: "Something went wrong" }, 500); }
 });
+
+// deployed via Bolt

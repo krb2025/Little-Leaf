@@ -31,3 +31,5 @@ Deno.serve(async (req) => {
       orderNumber: order.order_number, prefill: { name: prof?.full_name, email: prof?.email ?? user.email } });
   } catch (e) { console.error(e); return json(req, { error: "Something went wrong" }, 500); }
 });
+
+// deployed via Bolt

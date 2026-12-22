@@ -23,3 +23,5 @@ Deno.serve(async (req) => {
     return json(req, { url: signed.signedUrl });
   } catch (e) { console.error(e); return json(req, { error: "Something went wrong" }, 500); }
 });
+
+// deployed via Bolt
